@@ -46,6 +46,7 @@ class BTreeIndex:
                 self.range_node(node.children[i + 1], start_key, end_key, result)
             i += 1
 
+    # Insert into a leaf first, then propagate splits upward if needed.
     def insert(self, key, rid):
         path = []
         node = self.root
@@ -73,7 +74,8 @@ class BTreeIndex:
             parent, child_idx = path.pop()
             self.split_child(parent, child_idx)
             node = parent
-        
+
+    # Root split creates a new root and promotes the median key.
     def split_root(self):
         self.split_count += 1
         old_root = self.root
@@ -93,6 +95,7 @@ class BTreeIndex:
         new_root.children = [left, right]
         self.root = new_root
     
+    # Split an overflowing child and move its median key into the parent.
     def split_child(self, parent, index):
         self.split_count += 1
         child = parent.children[index]
@@ -129,6 +132,7 @@ class BTreeIndex:
                 stack.append(child)
         return count
 
+    # Delete uses predecessor replacement when the key is found in an internal node.
     def delete(self, key):
         node = self.root
         path = []
@@ -162,6 +166,7 @@ class BTreeIndex:
             path.append((node, i))
             node = node.children[i]
     
+    # Repair underflow by borrowing from a sibling first, then merging if needed.
     def fix_underflow(self, parent, index):
         child = parent.children[index]
         if len(child.keys) >= self.min_keys:
@@ -257,7 +262,7 @@ class BTreeIndex:
         return len(set(leaf_lvls)) == 1
 
  
-# B*-tree implementation
+# B*-tree reuses B-tree search/delete but changes insertion overflow handling.
 class BStarTreeIndex(BTreeIndex):
     def insert(self, key, rid):
         path = []
@@ -289,6 +294,7 @@ class BStarTreeIndex(BTreeIndex):
             self.split_2_to_3(parent, index)
             node = parent
     
+    # Try to use free space in a sibling before splitting the node.
     def try_redist(self, parent, index):
         if index > 0:
             left = parent.children[index - 1]
@@ -336,6 +342,7 @@ class BStarTreeIndex(BTreeIndex):
             child.children = children[:len(child.keys) + 1]
             right.children = children[len(child.keys) + 1:]
     
+    # When redistribution is impossible, split two full nodes into three nodes.
     def split_2_to_3(self, parent, index):
         if index > 0:
             left_idx = index - 1
@@ -374,7 +381,7 @@ class BStarTreeIndex(BTreeIndex):
         self.split_count += 1
 
 
-# B+-tree implementation
+# B+-tree stores all RIDs in leaves and uses internal keys only as separators.
 class BPlusTreeNode:
     def __init__(self, is_leaf):
         self.is_leaf = is_leaf
@@ -464,6 +471,7 @@ class BPlusTreeIndex:
         else:
             self.split_internal_root()
 
+    # Leaf splits keep all data entries in leaves and copy the first right key upward.
     def split_leaf_root(self):
         old_root = self.root
         mid = (len(old_root.keys) + 1) // 2
@@ -523,6 +531,7 @@ class BPlusTreeIndex:
         parent.children.insert(index + 1, new_child)
         self.split_count += 1
 
+    # After deleting from a leaf, separators and leaf links may need repair.
     def delete(self, key):
         node = self.root
         path = []
@@ -562,6 +571,7 @@ class BPlusTreeIndex:
             return None
         return node.keys[0]
 
+    # Keep each separator equal to the minimum key of its right child.
     def refresh_keys(self, node):
         if node.is_leaf:
             return
@@ -581,6 +591,7 @@ class BPlusTreeIndex:
                 if min_key is not None:
                     parent.keys[i] = min_key
 
+    # Fix leaf underflow by merging first, then redistributing if merge is not possible.
     def fix_leaf(self, path):
         if len(path) == 0:
             self.shrink_root()
@@ -665,7 +676,7 @@ class BPlusTreeIndex:
                 break
         self.shrink_root()
 
-
+    # Range scan starts at the first matching leaf and follows linked leaves.
     def range_query(self, start_key, end_key):
         result = []
         node = self.root
