@@ -31,6 +31,10 @@ python3 run_experiments.py
 - Range query for student IDs from `202100000` to `202400000`
 - Deletion of 2,000 random existing keys with structural validation
 
+It also runs one additional experiment:
+
+- Range selectivity sweep at order 10 using 1%, 10%, and 50% middle key ranges
+
 The program prints the results to the terminal and writes the same results to:
 
 ```text
